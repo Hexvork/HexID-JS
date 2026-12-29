@@ -1,12 +1,14 @@
-/* Hexwork Cloud — no account token, page query, article body or user ID. */
+/* Hexvork Cloud · HexID (Artalk 二改) — no account token, page query, article body or user ID. */
 (() => {
   'use strict';
   const script = document.currentScript;
   const id = script?.dataset.site;
   if (!id || !/^[a-f0-9]{32}$/.test(id)) return;
   const root = document.getElementById(
-    script.dataset.target || 'hexwork-cloud',
-  );
+    script.dataset.target || 'hexvork-cloud',
+  ) || (!script.dataset.target && document.getElementById('hexwork-cloud'));
+  const showSummary = script.dataset.mode !== 'comments';
+  const showComments = script.dataset.mode !== 'summary';
   if (!root || root.dataset.hexworkMounted) return;
   root.dataset.hexworkMounted = '1';
   const page = script.dataset.page || location.pathname;
@@ -67,10 +69,10 @@
     status.textContent = '';
     summary.replaceChildren();
     talk.replaceChildren();
-    if (data.summary)
+    if (showSummary && data.summary)
       summary.append(el('h3', 'AI 文章摘要'), el('p', data.summary));
-    container.hidden = !data.summary && !data.hosting;
-    if (!data.hosting) return;
+    container.hidden = !(showSummary && data.summary) && !(showComments && data.hosting);
+    if (!showComments || !data.hosting) return;
     const form = el('form');
     const nick = el('input');
     const text = el('textarea');
@@ -139,7 +141,7 @@
       more.hidden = rows.length < 30;
     }
     append(data.comments || []);
-    talk.append(el('h3', 'R Talk · 留言'), form, list, more);
+    talk.append(el('h3', 'HexID · 留言'), form, list, more);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (send.disabled || !text.value.trim() || !nick.value.trim()) return;
