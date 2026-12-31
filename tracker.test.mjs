@@ -35,6 +35,8 @@ test('compatibility route keeps existing collection URL and omits credentials', 
   assert.equal(sent.length, 1);
   assert.equal(sent[0].url, `https://api.hexvork.com/api/services/analytics/collect?website_id=${website}`);
   assert.equal(sent[0].options.credentials, 'omit');
+  assert.equal(sent[0].options.redirect, 'error');
+  assert.equal(sent[0].options.referrerPolicy, 'no-referrer');
   assert.equal(sent[0].body.url, 'https://customer.example/hello');
   assert.equal(sent[0].body.referrer, 'https://referrer.example');
 });
@@ -52,9 +54,19 @@ test('HexID-JS CDN script posts only to the configured backend', async () => {
 });
 
 test('invalid, credential-bearing, or mixed-content collector is ignored', () => {
-  for (const collector of ['http://[', 'javascript:alert(1)', 'https://secret@example.com/collect', 'http://api.hexvork.com/collect']) {
+  for (const collector of [
+    'http://[', 'javascript:alert(1)', 'https://secret@example.com/collect', 'http://api.hexvork.com/collect',
+    'https://other.example/api/services/analytics/collect', 'https://api.hexvork.com/api/services/analytics/collect?private=1',
+  ]) {
     assert.equal(run({ collector }).sent.length, 0, collector);
   }
+});
+
+test('a bare CDN tracker uses the production API and an explicit localhost collector stays local', () => {
+  const src = 'https://cdn.jsdmirror.com/gh/Hexvork/HexID-JS@abc123/tracker.js';
+  assert.equal(new URL(run({ src }).sent[0].url).origin, 'https://api.hexvork.com');
+  const collector = 'http://localhost:23366/api/services/analytics/collect';
+  assert.equal(run({ src, collector }).sent[0].url, `${collector}?website_id=${website}`);
 });
 
 test('Do Not Track prevents collection', () => {

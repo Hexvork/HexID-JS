@@ -19,9 +19,12 @@
   let endpoint;
   try {
     // CDN hosts serve only this file; collection stays on the HexID backend.
-    endpoint = new URL(script.getAttribute('data-collect-url') || './analytics/collect', script.src);
-    if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) return;
-    if (location.protocol === 'https:' && endpoint.protocol !== 'https:') return;
+    const path = '/api/services/analytics/collect';
+    const local = 'http://localhost:23366';
+    const production = 'https://api.hexvork.com';
+    const base = new URL(script.src).origin === local ? local : production;
+    endpoint = new URL(script.getAttribute('data-collect-url') || base + path, script.src);
+    if (endpoint.href !== production + path && endpoint.href !== local + path) return;
     endpoint.searchParams.set('website_id', website);
   } catch { return; }
   const installed = window.__hexAnalyticsSites ||= new Set();
@@ -52,7 +55,10 @@
   }
   async function send(payload, retry = true) {
     try {
-      const response = await fetch(endpoint, { method: 'POST', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(payload) });
+      const response = await fetch(endpoint, {
+        method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(payload),
+      });
       if (response.ok && payload.counters) counters((await response.json()).counters);
       else if (response.status >= 500 && retry) setTimeout(() => void send(payload, false), 3000);
     } catch { if (retry) setTimeout(() => void send(payload, false), 3000); }
